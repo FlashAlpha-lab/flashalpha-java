@@ -4,7 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
 /**
- * Typed response for {@code GET /v1/flow/stocks/outliers} (Alpha+, refreshes about every 30s).
+ * Typed response for {@code GET /v1/flow/stocks/outliers} (Alpha+).
  */
 public final class FlowStockOutliersResponse extends FlashAlphaResponse {
 

@@ -52,7 +52,7 @@ public class Example {
         // Get a free key at flashalpha.com
         FlashAlphaClient client = new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
 
-        // A Free key covers single stocks, one expiry per call.
+        // A Free key covers stocks such as AAPL, with one later expiry per GEX call.
         // Pick the first AAPL expiry after today (a same-day expiry needs Growth).
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         OptionsMetaResponse chain = client.optionsTyped("AAPL");
@@ -65,7 +65,8 @@ public class Example {
         // Gamma exposure by strike for that expiry
         GexResponse gex = client.gexTyped("AAPL", expiry, null);
         System.out.println("Net GEX: " + gex.netGex);
-        // gammaFlip is null unless gammaFlipStatus is "available".
+        // Use gammaFlip as a level only when gammaFlipStatus is "available".
+        // Any other status means the level is unverified or missing.
         System.out.println("Gamma flip: " + gex.gammaFlip + " (" + gex.gammaFlipStatus + ")");
     }
 }
@@ -130,12 +131,14 @@ public class Example {
 
 `gexTyped` maps these fields onto `GexResponse` (`netGex`, `gammaFlip`, `strikes` and so on). `gex` returns the same JSON as a Gson `JsonObject`.
 
-More calls:
+More calls. Put the import with the Quick Start imports and run the calls inside its `main` method:
 
 ```java
+import com.google.gson.JsonObject;
+
 // Live stock quote
 JsonObject quote = client.stockQuote("AAPL");
-System.out.println(quote.get("last").getAsDouble());
+System.out.println(quote.get("lastPrice").getAsDouble());
 
 // Black-Scholes greeks
 JsonObject greeks = client.greeks(450.0, 455.0, 5.0, 0.20, "call", null, null);
@@ -236,10 +239,12 @@ return a bare JSON array - see the note at the end of this section.
 // GEX across all expiries needs Growth. ETFs such as SPY need Basic or higher.
 GexResponse gex = client.gexTyped("SPY");
 
-gex.dataAsOf.equityOptionsFeed;  // "2026-08-25T18:48:58.204Z"
-gex.dataAsOf.oiFeed;             // "2026-08-24T20:00:00.000Z"  prior session's close
-gex.dataAsOf.node;               // "fa2"
-gex.endpointVersion;             // "2026.08.25"
+if (gex.dataAsOf != null) {
+    System.out.println(gex.dataAsOf.equityOptionsFeed);  // "2026-08-25T18:48:58.204Z"
+    System.out.println(gex.dataAsOf.oiFeed);             // "2026-08-24T20:00:00.000Z"  prior session's close
+    System.out.println(gex.dataAsOf.node);               // "fa2"
+}
+System.out.println(gex.endpointVersion);                 // "2026.08.25"
 ```
 
 Every response model extends `FlashAlphaResponse`, which carries `endpointVersion` and
@@ -305,6 +310,7 @@ subclass you care about:
 
 ```java
 import com.flashalpha.*;
+import com.google.gson.JsonObject;
 
 try {
     JsonObject gex = client.gex("SPY"); // GEX across all expiries needs Growth
@@ -494,7 +500,7 @@ POST endpoints — no symbol resolution; supply legs via `StructureRequest` / `S
 | Method | Description | Plan |
 |--------|-------------|------|
 | `vixState()` | Composite VIX-state read (level, regime, term structure) | Growth+ |
-| `universe([sort, limit])` | Curated tier-1 / tier-2 symbol directory (pre-warmed universe) | Public |
+| `universe([sort, limit])` | Curated tier-1 / tier-2 symbol directory | Public |
 
 ### Screener
 

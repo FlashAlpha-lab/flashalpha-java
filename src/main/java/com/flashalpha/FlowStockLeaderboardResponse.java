@@ -4,7 +4,7 @@ import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
 /**
- * Typed response for {@code GET /v1/flow/stocks/leaderboard} (Alpha+). Top-N net-dollar buyers and sellers (refreshes about every 30s).
+ * Typed response for {@code GET /v1/flow/stocks/leaderboard} (Alpha+). Top-N net-dollar buyers and sellers.
  */
 public final class FlowStockLeaderboardResponse extends FlashAlphaResponse {
 
