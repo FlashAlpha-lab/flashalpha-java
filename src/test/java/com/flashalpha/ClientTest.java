@@ -1121,12 +1121,12 @@ public class ClientTest {
 
     @Test
     public void testSellWindowTypedBindsEveryField() throws Exception {
-        enqueue(200, "{\"symbol\":\"SPY\",\"session\":\"2026-10-16\",\"spot\":772.255,\"quoted_at\":\"2026-10-16T13:35:00Z\",\"legs_indicative\":false,\"windows\":[{\"expiry\":\"2026-10-16\",\"days_to_expiry\":0,\"action\":\"sell\",\"candidates\":[{\"structure\":\"short_put\",\"exit\":\"expiry\",\"legs\":[{\"side\":\"sell\",\"quantity\":1,\"type\":\"put\",\"strike\":769,\"delta\":-0.19,\"bid\":0.39,\"ask\":0.4}],\"mid_credit\":0.395}]},{\"expiry\":\"2026-10-23\",\"days_to_expiry\":7,\"action\":\"skip\"},{\"expiry\":\"2026-10-30\",\"days_to_expiry\":14,\"action\":\"skip\"},{\"action\":\"unavailable\"}],\"endpoint_version\":\"2026.09.30\",\"data_as_of\":{\"node\":\"fa5\"}}");
+        enqueue(200, "{\"symbol\":\"SPY\",\"session\":\"2026-10-16\",\"spot\":700.0,\"quoted_at\":\"2026-10-16T13:35:00Z\",\"legs_indicative\":false,\"windows\":[{\"expiry\":\"2026-10-16\",\"days_to_expiry\":0,\"action\":\"sell\",\"candidates\":[{\"structure\":\"short_put\",\"exit\":\"expiry\",\"legs\":[{\"side\":\"sell\",\"quantity\":1,\"type\":\"put\",\"strike\":690,\"delta\":-0.2,\"bid\":0.5,\"ask\":0.6}],\"mid_credit\":0.55}]},{\"expiry\":\"2026-10-23\",\"days_to_expiry\":7,\"action\":\"skip\"},{\"expiry\":\"2026-10-30\",\"days_to_expiry\":14,\"action\":\"skip\"},{\"action\":\"unavailable\"}],\"endpoint_version\":\"2026.09.30\",\"data_as_of\":{\"node\":\"api-1\"}}");
         SellWindowResponse r = client.sellWindowTyped("SPY");
         RecordedRequest req = server.takeRequest();
         assertEquals("/v1/strategies/sell-window/SPY", req.getPath());
         assertEquals("2026-10-16", r.session);
-        assertEquals(772.255, r.spot, 0.0001);
+        assertEquals(700.0, r.spot, 0.0001);
         assertEquals("2026-10-16T13:35:00Z", r.quotedAt);
         assertEquals(Boolean.FALSE, r.legsIndicative);
         assertEquals(4, r.windows.size());
@@ -1136,14 +1136,14 @@ public class ClientTest {
         SellWindowResponse.Candidate trade = sell.candidates.get(0);
         assertEquals("short_put", trade.structure);
         assertEquals("expiry", trade.exit);
-        assertEquals(0.395, trade.midCredit, 0.0001);
+        assertEquals(0.55, trade.midCredit, 0.0001);
         SellWindowResponse.Leg leg = trade.legs.get(0);
         assertEquals("sell", leg.side);
-        assertEquals(769.0, leg.strike, 0.0001);
-        assertEquals(-0.19, leg.delta, 0.0001);
+        assertEquals(690.0, leg.strike, 0.0001);
+        assertEquals(-0.2, leg.delta, 0.0001);
         assertNull(r.windows.get(3).expiry);
         assertEquals("2026.09.30", r.endpointVersion);
-        assertEquals("fa5", r.dataAsOf.node);
+        assertEquals("api-1", r.dataAsOf.node);
     }
 
     @Test
@@ -1156,6 +1156,7 @@ public class ClientTest {
     }
 
     // ── expiry impact + strike dependency ──────────────────────────────
+    // Fixtures contain synthetic values for response-shape tests.
 
     private static String fixture(String name) throws Exception {
         try (InputStream in = ClientTest.class.getResourceAsStream("/fixtures/" + name)) {
@@ -1173,23 +1174,23 @@ public class ClientTest {
 
         // shared metadata + envelope
         assertEquals("SPY", r.symbol);
-        assertEquals(735.885, r.underlyingPrice, 1e-9);
+        assertEquals(700.0, r.underlyingPrice, 1e-9);
         assertEquals("captured_cached_gamma_current_spot", r.pricingBasis);
         assertEquals("stale", r.dataStatus);
         assertEquals("expiry_removal_sensitivity", r.analysisType);
-        assertEquals(Integer.valueOf(9891), r.eligibleContractCount);
-        assertEquals(Integer.valueOf(2099), r.rejectedContractCount);
-        assertEquals(50.0, r.observedMinStrike, 0.0);
-        assertEquals(1480.0, r.observedMaxStrike, 0.0);
+        assertEquals(Integer.valueOf(9000), r.eligibleContractCount);
+        assertEquals(Integer.valueOf(2000), r.rejectedContractCount);
+        assertEquals(300.0, r.observedMinStrike, 0.0);
+        assertEquals(1100.0, r.observedMaxStrike, 0.0);
         assertNull(r.oiAsOf);
         assertEquals("unknown", r.oiVintageStatus);
-        assertEquals("2026-11-18T21:15:02Z", r.greeksNewestAt);
+        assertEquals("2026-11-18T21:15:00Z", r.greeksNewestAt);
         assertEquals(4, r.reasons.size());
         assertEquals("expiry_clock_unverified", r.reasons.get(0).code);
-        assertEquals(Integer.valueOf(600), r.reasons.get(0).contractCount);
+        assertEquals(Integer.valueOf(500), r.reasons.get(0).contractCount);
         assertNull(r.reasons.get(2).contractCount);
         assertEquals("2026.09.30", r.endpointVersion);
-        assertEquals("fa4", r.dataAsOf.node);
+        assertEquals("api-1", r.dataAsOf.node);
         assertEquals("2026-11-18T00:00:00Z", r.dataAsOf.oiFeed);
 
         // selection
@@ -1199,33 +1200,33 @@ public class ClientTest {
         assertEquals("2026-11-23", r.availableExpiries.get(2));
 
         // totals
-        assertEquals(33170572651.203655, r.current.grossGexUsd, 1e-3);
-        assertEquals(Integer.valueOf(9891), r.current.contractCount);
+        assertEquals(30000000000.0, r.current.grossGexUsd, 1e-3);
+        assertEquals(Integer.valueOf(9000), r.current.contractCount);
         assertNull(r.current.status);
-        assertEquals(-573935208.9391723, r.excludedExpiry.putGexUsd, 1e-6);
+        assertEquals(-500000000.0, r.excludedExpiry.putGexUsd, 1e-6);
         assertEquals("available", r.excludingExpiry.status);
-        assertEquals(Integer.valueOf(9738), r.excludingExpiry.contractCount);
+        assertEquals(Integer.valueOf(8850), r.excludingExpiry.contractCount);
 
         // impact and its strike rows
-        assertEquals(4.374061987278384, r.impact.removedGrossSharePct, 1e-12);
-        assertEquals(-303030991.4205142, r.impact.netGexChangeUsd, 1e-6);
+        assertEquals(4.0, r.impact.removedGrossSharePct, 1e-12);
+        assertEquals(-200000000.0, r.impact.netGexChangeUsd, 1e-6);
         assertEquals("negative", r.impact.netSignBefore);
         assertEquals(Boolean.FALSE, r.impact.netSignChanged);
         GammaStrikeImpact top = r.impact.largestGrossReductions.get(0);
-        assertEquals(740.0, top.strike, 0.0);
-        assertEquals(124993987.37306339, top.excludedGrossGexUsd, 1e-6);
-        assertEquals(9.24725841038217, top.excludedShareAtStrikePct, 1e-12);
-        assertEquals(750.0, r.impact.strongestRemainingConcentrations.get(0).strike, 0.0);
+        assertEquals(705.0, top.strike, 0.0);
+        assertEquals(100000000.0, top.excludedGrossGexUsd, 1e-6);
+        assertEquals(10.0, top.excludedShareAtStrikePct, 1e-12);
+        assertEquals(715.0, r.impact.strongestRemainingConcentrations.get(0).strike, 0.0);
 
         // integer JSON values bind as doubles
         assertEquals(0.0, r.strikes.get(0).excludedGrossGexUsd, 0.0);
-        assertEquals(-7524.7463097843965, r.strikes.get(0).remainingNetGexUsd, 1e-9);
+        assertEquals(-7500.0, r.strikes.get(0).remainingNetGexUsd, 1e-9);
 
         // facts: free-form supporting values
         assertEquals("expiry_gross_share", r.facts.get(0).code);
         assertEquals("2026-11-19", r.facts.get(0).supportingValues.get("expiry").getAsString());
-        assertEquals(4.374061987278384, r.facts.get(0).supportingValues.get("gross_share_pct").getAsDouble(), 1e-12);
-        assertEquals(9738, r.facts.get(1).supportingValues.get("remaining_contract_count").getAsInt());
+        assertEquals(4.0, r.facts.get(0).supportingValues.get("gross_share_pct").getAsDouble(), 1e-12);
+        assertEquals(8850, r.facts.get(1).supportingValues.get("remaining_contract_count").getAsInt());
     }
 
     @Test
@@ -1246,15 +1247,15 @@ public class ClientTest {
         assertEquals("/v1/exposure/strike-dependency/SPY?strike=670", server.takeRequest().getPath());
 
         assertEquals(670.0, r.strike, 0.0);
-        assertEquals(-8.953165236416016, r.distanceFromSpotPct, 1e-12);
-        assertEquals(187959991.78647596, r.grossGexUsd, 1e-6);
-        assertEquals(-181746678.9477364, r.putGexUsd, 1e-6);
-        assertEquals(Integer.valueOf(48), r.contractCount);
+        assertEquals(-4.29, r.distanceFromSpotPct, 1e-12);
+        assertEquals(200000000.0, r.grossGexUsd, 1e-6);
+        assertEquals(-190000000.0, r.putGexUsd, 1e-6);
+        assertEquals(Integer.valueOf(50), r.contractCount);
         assertEquals("2026-12-18", r.dominantExpiry);
-        assertEquals(22.973602773735948, r.dominantExpirySharePct, 1e-12);
+        assertEquals(25.0, r.dominantExpirySharePct, 1e-12);
         assertEquals("strike_attribution", r.analysisType);
-        assertEquals("5eea47dec15e0c187d02cb26c72169df7e20d2d767b306db67ee9fd56323de86", r.snapshotId);
-        assertEquals("fa4", r.dataAsOf.node);
+        assertEquals("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210", r.snapshotId);
+        assertEquals("api-1", r.dataAsOf.node);
 
         assertEquals(3, r.byExpiry.size());
         GammaExpiryRow row = r.byExpiry.get(0);
@@ -1265,10 +1266,10 @@ public class ClientTest {
         assertNull(row.settlementAt);
         assertEquals("unknown", row.settlementStatus);
         assertEquals(Integer.valueOf(0), row.calendarDaysToExpiry);
-        assertEquals(0.10318767058863045, row.grossSharePct, 1e-15);
-        assertEquals(0.10318767058863045, row.shareOfStrikeGrossPct, 1e-15);
+        assertEquals(0.1, row.grossSharePct, 1e-15);
+        assertEquals(0.1, row.shareOfStrikeGrossPct, 1e-15);
         // inherited from GammaTotals
-        assertEquals(193951.53716304564, row.grossGexUsd, 1e-9);
+        assertEquals(200000.0, row.grossGexUsd, 1e-9);
         assertEquals(0.0, row.callGexUsd, 0.0);
         assertEquals(Integer.valueOf(1), row.contractCount);
         assertNull(row.status);

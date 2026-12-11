@@ -242,7 +242,7 @@ GexResponse gex = client.gexTyped("SPY");
 if (gex.dataAsOf != null) {
     System.out.println(gex.dataAsOf.equityOptionsFeed);  // "2026-08-25T18:48:58.204Z"
     System.out.println(gex.dataAsOf.oiFeed);             // "2026-08-24T20:00:00.000Z"  prior session's close
-    System.out.println(gex.dataAsOf.node);               // "fa2"
+    System.out.println(gex.dataAsOf.node);               // "api-1"
 }
 System.out.println(gex.endpointVersion);                 // "2026.08.25"
 ```
@@ -312,24 +312,31 @@ subclass you care about:
 import com.flashalpha.*;
 import com.google.gson.JsonObject;
 
-try {
-    JsonObject gex = client.gex("SPY"); // GEX across all expiries needs Growth
-} catch (AuthenticationException e) {
-    // HTTP 401 — invalid or missing API key
-    System.err.println("Bad key: " + e.getMessage());
-} catch (TierRestrictedException e) {
-    // HTTP 403 — endpoint requires a higher plan
-    System.err.printf("Need %s, have %s%n", e.getRequiredPlan(), e.getCurrentPlan());
-} catch (NotFoundException e) {
-    // HTTP 404 — symbol or resource not found
-} catch (RateLimitException e) {
-    // HTTP 429 — slow down; retry after e.getRetryAfter() seconds
-    Thread.sleep(e.getRetryAfter() * 1000L);
-} catch (ServerException e) {
-    // HTTP 5xx — server-side error
-} catch (FlashAlphaException e) {
-    // Catch-all for any other API error
-    System.err.println("Status " + e.getStatusCode() + ": " + e.getMessage());
+public class ErrorHandling {
+    // Thread.sleep can throw InterruptedException, so main declares throws Exception.
+    public static void main(String[] args) throws Exception {
+        FlashAlphaClient client = new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
+
+        try {
+            JsonObject gex = client.gex("SPY"); // GEX across all expiries needs Growth
+        } catch (AuthenticationException e) {
+            // HTTP 401 — invalid or missing API key
+            System.err.println("Bad key: " + e.getMessage());
+        } catch (TierRestrictedException e) {
+            // HTTP 403 — endpoint requires a higher plan
+            System.err.printf("Need %s, have %s%n", e.getRequiredPlan(), e.getCurrentPlan());
+        } catch (NotFoundException e) {
+            // HTTP 404 — symbol or resource not found
+        } catch (RateLimitException e) {
+            // HTTP 429 — slow down; retry after e.getRetryAfter() seconds
+            Thread.sleep(e.getRetryAfter() * 1000L);
+        } catch (ServerException e) {
+            // HTTP 5xx — server-side error
+        } catch (FlashAlphaException e) {
+            // Catch-all for any other API error
+            System.err.println("Status " + e.getStatusCode() + ": " + e.getMessage());
+        }
+    }
 }
 ```
 

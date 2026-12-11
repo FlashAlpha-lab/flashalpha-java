@@ -146,7 +146,7 @@ parameters arrive as additional overloads.
   (per-resolution stock-flow OHLC).
 - **Macro / universe** — `vixState()` (`/v1/macro/vix-state`: level +
   regime + term structure) and `universe()` (`/v1/universe`: curated
-  pre-warmed symbol directory, public).
+  symbol directory, public).
 - **Screener fields (v1.1)** — `expected_move`, `liquidity_score`,
   `skew_25d`, `risk_reversal_25d`, `butterfly_25d`, `tail_convexity`,
   `spot_vol_corr`, `oi_diff_call`, `oi_diff_put`, `vix_state`, and the
