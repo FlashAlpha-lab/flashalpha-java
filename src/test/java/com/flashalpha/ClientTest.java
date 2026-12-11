@@ -1121,7 +1121,7 @@ public class ClientTest {
 
     @Test
     public void testSellWindowTypedBindsEveryField() throws Exception {
-        enqueue(200, "{\"symbol\":\"SPY\",\"session\":\"2026-10-16\",\"spot\":700.0,\"quoted_at\":\"2026-10-16T13:35:00Z\",\"legs_indicative\":false,\"windows\":[{\"expiry\":\"2026-10-16\",\"days_to_expiry\":0,\"action\":\"sell\",\"candidates\":[{\"structure\":\"short_put\",\"exit\":\"expiry\",\"legs\":[{\"side\":\"sell\",\"quantity\":1,\"type\":\"put\",\"strike\":690,\"delta\":-0.2,\"bid\":0.5,\"ask\":0.6}],\"mid_credit\":0.55}]},{\"expiry\":\"2026-10-23\",\"days_to_expiry\":7,\"action\":\"skip\"},{\"expiry\":\"2026-10-30\",\"days_to_expiry\":14,\"action\":\"skip\"},{\"action\":\"unavailable\"}],\"endpoint_version\":\"2026.09.30\",\"data_as_of\":{\"node\":\"api-1\"}}");
+        enqueue(200, "{\"symbol\":\"SPY\",\"session\":\"2026-10-16\",\"spot\":700.0,\"quoted_at\":\"2026-10-16T13:35:00Z\",\"legs_indicative\":false,\"windows\":[{\"expiry\":\"2026-10-16\",\"days_to_expiry\":0,\"action\":\"sell\",\"candidates\":[{\"structure\":\"short_put\",\"exit\":\"expiry\",\"legs\":[{\"side\":\"sell\",\"quantity\":1,\"type\":\"put\",\"strike\":697,\"delta\":-0.2,\"bid\":0.5,\"ask\":0.6}],\"mid_credit\":0.55}]},{\"expiry\":\"2026-10-23\",\"days_to_expiry\":7,\"action\":\"skip\"},{\"expiry\":\"2026-10-30\",\"days_to_expiry\":14,\"action\":\"skip\"},{\"action\":\"unavailable\"}],\"endpoint_version\":\"2026.09.30\",\"data_as_of\":{\"node\":\"api-1\"}}");
         SellWindowResponse r = client.sellWindowTyped("SPY");
         RecordedRequest req = server.takeRequest();
         assertEquals("/v1/strategies/sell-window/SPY", req.getPath());
@@ -1139,7 +1139,7 @@ public class ClientTest {
         assertEquals(0.55, trade.midCredit, 0.0001);
         SellWindowResponse.Leg leg = trade.legs.get(0);
         assertEquals("sell", leg.side);
-        assertEquals(690.0, leg.strike, 0.0001);
+        assertEquals(697.0, leg.strike, 0.0001);
         assertEquals(-0.2, leg.delta, 0.0001);
         assertNull(r.windows.get(3).expiry);
         assertEquals("2026.09.30", r.endpointVersion);
