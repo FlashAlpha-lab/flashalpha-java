@@ -23,7 +23,7 @@ public class ResponseEnvelopeTest {
             + "\"net_gex\":1234.5,"
             + "\"endpoint_version\":\"2026.08.25\","
             + "\"data_as_of\":{"
-            + "\"node\":\"fa2\","
+            + "\"node\":\"api-1\","
             + "\"equity_feed\":\"2026-08-25T18:48:58.204Z\","
             + "\"equity_options_feed\":\"2026-08-25T18:48:57.900Z\","
             + "\"index_feed\":null,"
@@ -44,7 +44,7 @@ public class ResponseEnvelopeTest {
         assertEquals("SPY", gex.symbol);
         assertEquals("2026.08.25", gex.endpointVersion);
         assertNotNull("data_as_of did not bind through the base class", gex.dataAsOf);
-        assertEquals("fa2", gex.dataAsOf.node);
+        assertEquals("api-1", gex.dataAsOf.node);
         assertEquals("2026-08-25T18:48:58.204Z", gex.dataAsOf.equityFeed);
         assertEquals("2026-08-25T18:48:57.900Z", gex.dataAsOf.equityOptionsFeed);
         assertEquals("2026-08-25T18:48:55.100Z", gex.dataAsOf.flowFeed);

@@ -109,7 +109,7 @@ parameter extensions. No existing public method signatures changed.
   reversal, butterfly, tail convexity) via `SkewTermResponse`.
 - **Spot-vol correlation** — `spotVolCorrelation`.
 - **VIX state** — `vixState` (composite macro VIX regime read).
-- **Universe** — `universe` (curated tier-1 / tier-2 pre-warmed symbol directory).
+- **Universe** — `universe` (curated tier-1 / tier-2 symbol directory).
 - **SVI surface** — `surfaceSvi` / `surfaceSviTyped` via `SurfaceSviResponse`.
 - **Expected move** — `expectedMove` / `expectedMoveTyped` via `ExpectedMoveResponse`.
 - **VRP history** — `vrpHistory` (trailing daily VRP series).

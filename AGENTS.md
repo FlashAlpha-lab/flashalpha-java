@@ -78,7 +78,7 @@ params arrive as additional overloads):
   plus `flowDealerPremium()` (Net Dealer Premium roll-up) and
   `flowStockBars()` (per-resolution stock-flow OHLC).
 - **Macro / universe** — `vixState()` (level + regime + term structure)
-  and `universe()` (curated pre-warmed symbol directory).
+  and `universe()` (curated symbol directory).
 - The **live screener** gains v1.1 fields: `expected_move`,
   `liquidity_score`, `skew_25d`, `risk_reversal_25d`, `butterfly_25d`,
   `tail_convexity`, `spot_vol_corr`, `oi_diff_call`, `oi_diff_put`,

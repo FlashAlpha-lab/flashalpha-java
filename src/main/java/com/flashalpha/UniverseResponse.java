@@ -6,8 +6,8 @@ import java.util.List;
 
 /**
  * Typed response for {@code GET /v1/universe} (MCP {@code get_universe}) — curated
- * tier-1 / tier-2 symbol directory, the symbols the screener background loop keeps
- * pre-warmed. Public — no auth required.
+ * tier-1 / tier-2 symbol directory, the symbols the screener covers.
+ * Public — no auth required.
  *
  * <p>Obtain via {@link FlashAlphaClient#universeTyped()}.
  */
@@ -37,7 +37,7 @@ public final class UniverseResponse extends FlashAlphaResponse {
     /** One symbol inside {@link #symbols}. */
     public static final class UniverseSymbol {
         @SerializedName("symbol") public String symbol;
-        /** 1 = high-traffic loop (fast refresh); 2 = remaining curated symbols. */
+        /** 1 = high-traffic symbols; 2 = remaining curated symbols. */
         @SerializedName("tier") public Integer tier;
         @SerializedName("is_pre_warmed") public Boolean isPreWarmed;
         /**
