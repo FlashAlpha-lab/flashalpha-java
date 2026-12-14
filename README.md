@@ -1,13 +1,13 @@
 # FlashAlpha Java SDK
 
-Java client library for the [FlashAlpha](https://flashalpha.com) options analytics API.
+Java client library for the [FlashAlpha](https://flashalpha.com/?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=intro) options analytics API.
 Provides a **live options screener** (filter/rank symbols by GEX, VRP, IV, greeks, harvest
 scores, and custom formulas), real-time gamma exposure (GEX), delta exposure (DEX), vanna
 exposure (VEX), charm exposure (CHEX), 0DTE analytics, volatility surface, implied
 volatility, Black-Scholes greeks, Kelly criterion position sizing, stock quotes, and option
 chain data — all from a single, dependency-light Java 11+ package.
 
-> 🔑 **[Get a free API key at flashalpha.com →](https://flashalpha.com)** · 📚 [API documentation](https://flashalpha.com/docs) · 💹 [FlashAlpha options analytics API](https://flashalpha.com)
+> 🔑 **[Get a free API key at flashalpha.com →](https://flashalpha.com/?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=intro)** · 📚 [API documentation](https://flashalpha.com/docs/lab-api-overview?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=intro) · 💹 [FlashAlpha options analytics API](https://flashalpha.com/?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=intro)
 
 ## Requirements
 
@@ -42,44 +42,126 @@ implementation("com.flashalpha:flashalpha:1.5.0")
 
 ```java
 import com.flashalpha.FlashAlphaClient;
-import com.google.gson.JsonObject;
+import com.flashalpha.GexResponse;
+import com.flashalpha.OptionsMetaResponse;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 public class Example {
     public static void main(String[] args) {
+        // Get a free key at flashalpha.com
         FlashAlphaClient client = new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
 
-        // Gamma exposure for SPY
-        JsonObject gex = client.gex("SPY");
-        System.out.println(gex);
+        // A Free key covers stocks such as AAPL, with one later expiry per GEX call.
+        // Pick the first AAPL expiry after today (a same-day expiry needs Growth).
+        String today = LocalDate.now(ZoneOffset.UTC).toString();
+        OptionsMetaResponse chain = client.optionsTyped("AAPL");
+        String expiry = chain.expirations.stream()
+            .map(e -> e.expiration)
+            .filter(d -> d != null && d.compareTo(today) > 0)
+            .min(String::compareTo)
+            .orElseThrow();
 
-        // Live stock quote
-        JsonObject quote = client.stockQuote("AAPL");
-        System.out.println(quote.get("last").getAsDouble());
-
-        // Black-Scholes greeks
-        JsonObject greeks = client.greeks(450.0, 455.0, 5.0, 0.20, "call", null, null);
-        System.out.println(greeks);
-
-        // Implied volatility from market price
-        JsonObject iv = client.iv(450.0, 455.0, 5.0, 3.50, "call", null, null);
-        System.out.println(iv);
-
-        // Live options screener — harvestable VRP setups
-        java.util.Map<String, Object> filters = java.util.Map.of(
-            "op", "and",
-            "conditions", java.util.List.of(
-                java.util.Map.of("field", "regime", "operator", "eq", "value", "positive_gamma"),
-                java.util.Map.of("field", "harvest_score", "operator", "gte", "value", 65)
-            )
-        );
-        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
-        body.put("filters", filters);
-        body.put("sort", java.util.List.of(java.util.Map.of("field", "harvest_score", "direction", "desc")));
-        body.put("select", java.util.List.of("symbol", "price", "harvest_score", "dealer_flow_risk"));
-        JsonObject screen = client.screener(body);
-        System.out.println(screen);
+        // Gamma exposure by strike for that expiry
+        GexResponse gex = client.gexTyped("AAPL", expiry, null);
+        System.out.println("Net GEX: " + gex.netGex);
+        // Use gammaFlip as a level only when gammaFlipStatus is "available".
+        // Any other status means the level is unverified or missing.
+        System.out.println("Gamma flip: " + gex.gammaFlip + " (" + gex.gammaFlipStatus + ")");
     }
 }
+```
+
+> Sample response, trimmed. Values are illustrative, not market data. Your key returns live numbers in the same shape.
+
+```json
+{
+  "symbol": "AAPL",
+  "underlying_price": 250.0,
+  "as_of": "2026-12-11T15:30:00Z",
+  "gamma_flip": 246.5,
+  "gamma_flip_status": "available",
+  "net_gex": 412500000,
+  "net_gex_label": "positive",
+  "strikes": [
+    {
+      "strike": 245.0,
+      "call_gex": 38200000,
+      "put_gex": -51700000,
+      "net_gex": -13500000,
+      "call_oi": 8400,
+      "put_oi": 11300,
+      "call_volume": 1920,
+      "put_volume": 2610,
+      "call_oi_change": 350,
+      "put_oi_change": -120
+    },
+    {
+      "strike": 250.0,
+      "call_gex": 96400000,
+      "put_gex": -42100000,
+      "net_gex": 54300000,
+      "call_oi": 21500,
+      "put_oi": 9200,
+      "call_volume": 5480,
+      "put_volume": 2050,
+      "call_oi_change": 1210,
+      "put_oi_change": 40
+    },
+    {
+      "strike": 255.0,
+      "call_gex": 71800000,
+      "put_gex": -9600000,
+      "net_gex": 62200000,
+      "call_oi": 16900,
+      "put_oi": 2300,
+      "call_volume": 3870,
+      "put_volume": 640,
+      "call_oi_change": 880,
+      "put_oi_change": -15
+    }
+  ],
+  "endpoint_version": "2026.12.04",
+  "data_as_of": {
+    "equity_feed": "2026-12-11T15:30:00Z",
+    "equity_options_feed": "2026-12-11T15:30:00Z"
+  }
+}
+```
+
+`gexTyped` maps these fields onto `GexResponse` (`netGex`, `gammaFlip`, `strikes` and so on). `gex` returns the same JSON as a Gson `JsonObject`.
+
+More calls. Put the import with the Quick Start imports and run the calls inside its `main` method:
+
+```java
+import com.google.gson.JsonObject;
+
+// Live stock quote
+JsonObject quote = client.stockQuote("AAPL");
+System.out.println(quote.get("lastPrice").getAsDouble());
+
+// Black-Scholes greeks
+JsonObject greeks = client.greeks(450.0, 455.0, 5.0, 0.20, "call", null, null);
+System.out.println(greeks);
+
+// Implied volatility from market price
+JsonObject iv = client.iv(450.0, 455.0, 5.0, 3.50, "call", null, null);
+System.out.println(iv);
+
+// Live options screener, harvestable VRP setups (Growth+)
+java.util.Map<String, Object> filters = java.util.Map.of(
+    "op", "and",
+    "conditions", java.util.List.of(
+        java.util.Map.of("field", "regime", "operator", "eq", "value", "positive_gamma"),
+        java.util.Map.of("field", "harvest_score", "operator", "gte", "value", 65)
+    )
+);
+java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+body.put("filters", filters);
+body.put("sort", java.util.List.of(java.util.Map.of("field", "harvest_score", "direction", "desc")));
+body.put("select", java.util.List.of("symbol", "price", "harvest_score", "dealer_flow_risk"));
+JsonObject screen = client.screener(body);
+System.out.println(screen);
 ```
 
 ## sell-window: should you sell options today?
@@ -154,12 +236,15 @@ deployment that produced it. That is every method on this client except the hand
 return a bare JSON array - see the note at the end of this section.
 
 ```java
+// GEX across all expiries needs Growth. ETFs such as SPY need Basic or higher.
 GexResponse gex = client.gexTyped("SPY");
 
-gex.dataAsOf.equityOptionsFeed;  // "2026-08-25T18:48:58.204Z"
-gex.dataAsOf.oiFeed;             // "2026-08-24T20:00:00.000Z"  prior session's close
-gex.dataAsOf.node;               // "fa2"
-gex.endpointVersion;             // "2026.08.25"
+if (gex.dataAsOf != null) {
+    System.out.println(gex.dataAsOf.equityOptionsFeed);  // "2026-08-25T18:48:58.204Z"
+    System.out.println(gex.dataAsOf.oiFeed);             // "2026-08-24T20:00:00.000Z"  prior session's close
+    System.out.println(gex.dataAsOf.node);               // "api-1"
+}
+System.out.println(gex.endpointVersion);                 // "2026.08.25"
 ```
 
 Every response model extends `FlashAlphaResponse`, which carries `endpointVersion` and
@@ -207,13 +292,13 @@ response headers instead - but this client returns the parsed body only and does
 surface response headers, so the envelope is **not reachable through those methods**.
 Call the HTTP endpoint directly if you need provenance for one of them.
 
-Full reference: <https://flashalpha.com/docs/lab-api-overview#response-envelope> and the
-methodology whitepaper at <https://flashalpha.com/methodology#freshness-reporting>.
+Full reference: [flashalpha.com/docs/lab-api-overview#response-envelope](https://flashalpha.com/docs/lab-api-overview?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=data-as-of#response-envelope) and the
+methodology whitepaper at [flashalpha.com/methodology#freshness-reporting](https://flashalpha.com/methodology?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=data-as-of#freshness-reporting).
 ## Authentication
 
 All endpoints (except `/health` and `/v1/surface/{symbol}`) require an API key, which
 is passed in the `X-Api-Key` HTTP request header. Obtain your key at
-[flashalpha.com](https://flashalpha.com).
+[flashalpha.com](https://flashalpha.com/?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=authentication).
 
 Set it as an environment variable and read it at runtime — never hard-code secrets in
 source files.
@@ -225,25 +310,33 @@ subclass you care about:
 
 ```java
 import com.flashalpha.*;
+import com.google.gson.JsonObject;
 
-try {
-    JsonObject gex = client.gex("SPY");
-} catch (AuthenticationException e) {
-    // HTTP 401 — invalid or missing API key
-    System.err.println("Bad key: " + e.getMessage());
-} catch (TierRestrictedException e) {
-    // HTTP 403 — endpoint requires a higher plan
-    System.err.printf("Need %s, have %s%n", e.getRequiredPlan(), e.getCurrentPlan());
-} catch (NotFoundException e) {
-    // HTTP 404 — symbol or resource not found
-} catch (RateLimitException e) {
-    // HTTP 429 — slow down; retry after e.getRetryAfter() seconds
-    Thread.sleep(e.getRetryAfter() * 1000L);
-} catch (ServerException e) {
-    // HTTP 5xx — server-side error
-} catch (FlashAlphaException e) {
-    // Catch-all for any other API error
-    System.err.println("Status " + e.getStatusCode() + ": " + e.getMessage());
+public class ErrorHandling {
+    // Thread.sleep can throw InterruptedException, so main declares throws Exception.
+    public static void main(String[] args) throws Exception {
+        FlashAlphaClient client = new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
+
+        try {
+            JsonObject gex = client.gex("SPY"); // GEX across all expiries needs Growth
+        } catch (AuthenticationException e) {
+            // HTTP 401 — invalid or missing API key
+            System.err.println("Bad key: " + e.getMessage());
+        } catch (TierRestrictedException e) {
+            // HTTP 403 — endpoint requires a higher plan
+            System.err.printf("Need %s, have %s%n", e.getRequiredPlan(), e.getCurrentPlan());
+        } catch (NotFoundException e) {
+            // HTTP 404 — symbol or resource not found
+        } catch (RateLimitException e) {
+            // HTTP 429 — slow down; retry after e.getRetryAfter() seconds
+            Thread.sleep(e.getRetryAfter() * 1000L);
+        } catch (ServerException e) {
+            // HTTP 5xx — server-side error
+        } catch (FlashAlphaException e) {
+            // Catch-all for any other API error
+            System.err.println("Status " + e.getStatusCode() + ": " + e.getMessage());
+        }
+    }
 }
 ```
 
@@ -414,7 +507,7 @@ POST endpoints — no symbol resolution; supply legs via `StructureRequest` / `S
 | Method | Description | Plan |
 |--------|-------------|------|
 | `vixState()` | Composite VIX-state read (level, regime, term structure) | Growth+ |
-| `universe([sort, limit])` | Curated tier-1 / tier-2 symbol directory (pre-warmed universe) | Public |
+| `universe([sort, limit])` | Curated tier-1 / tier-2 symbol directory | Public |
 
 ### Screener
 
@@ -489,8 +582,8 @@ MIT. See [LICENSE](LICENSE).
 
 ## Links
 
-- [FlashAlpha](https://flashalpha.com) — API keys, docs, pricing
-- [API Documentation](https://flashalpha.com/docs)
+- [FlashAlpha](https://flashalpha.com/?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=links) — API keys, docs, pricing
+- [API Documentation](https://flashalpha.com/docs/lab-api-overview?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=links)
 - [Examples](https://github.com/FlashAlpha-lab/flashalpha-examples) — runnable tutorials
 - [GEX Explained](https://github.com/FlashAlpha-lab/gex-explained) — gamma exposure theory and code
 - [TradingView GEX by FlashAlpha](https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha) - call wall, put wall, gamma flip and max pain on a live candlestick chart
@@ -500,14 +593,14 @@ MIT. See [LICENSE](LICENSE).
 
 ## What the paid tiers unlock
 
-The free tier covers single-expiry GEX on equities, key levels, the BSM Greeks/IV
-calculator and stock quotes. Paid tiers add:
+A Free key covers single-expiry GEX on stocks such as AAPL. It also covers key levels,
+the BSM Greeks/IV calculator and stock quotes. Paid tiers add:
 
 - **DEX, VEX (vanna) and CHEX (charm) exposure, plus max pain** — from the **Basic tier**
   ($79/mo), with ETF and index symbols.
 - **Full-chain GEX, 0DTE and flow analytics** — from the **Growth tier** ($299/mo).
 - **Point-in-time replay since 2017, SVI vol surfaces, VRP analytics, higher-order Greeks**,
-  uncached and unlimited — the **Alpha tier** ($1,499/mo). FlashAlpha is one of the only
+  unlimited — the **Alpha tier** ($1,499/mo). FlashAlpha is one of the only
   public APIs publishing aggregate vanna and charm exposure across the full universe, with
   no look-ahead and no training-serving skew.
 

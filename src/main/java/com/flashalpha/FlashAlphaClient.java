@@ -1461,8 +1461,8 @@ public class FlashAlphaClient {
 
     /**
      * Live options screener — filter and rank symbols by gamma exposure, VRP,
-     * volatility, greeks, and more. Powered by an in-memory store updated every
-     * 5-10s from live market data.
+     * volatility, greeks, and more. Computes results on demand from live market
+     * data.
      *
      * <p>Growth: 10-symbol universe, up to 10 rows. Alpha: ~250 symbols, up to
      * 50 rows, formulas, and harvest/dealer-flow-risk scores.
@@ -2014,7 +2014,7 @@ public class FlashAlphaClient {
     }
 
     /**
-     * Curated tier-1 / tier-2 symbol directory (the pre-warmed universe).
+     * Curated tier-1 / tier-2 symbol directory (the screener universe).
      * Public — no auth required.
      *
      * @param sort  {@code "tier"} or {@code "symbol"} (nullable).
