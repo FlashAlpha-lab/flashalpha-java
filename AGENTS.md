@@ -267,7 +267,7 @@ have nothing to compute against, so guard them the same way.
 
 ## Related
 
-- Playground: https://lab.flashalpha.com/swagger
+- Playground: https://flashalpha.com/docs/playground
 - Sign up: https://flashalpha.com
 - Source: https://github.com/FlashAlpha-lab/flashalpha-java
 - Historical replay (point-in-time, back to 2017-01-03):

@@ -13,8 +13,8 @@
 FlashAlpha (https://flashalpha.com) is an options dealer-flow analytics
 platform. The API computes the same dealer Greek exposures, key levels,
 and 0DTE pin metrics that institutional desks watch — exposed as a flat
-REST API at `https://api.flashalpha.com`. The interactive Swagger
-playground lives at https://lab.flashalpha.com/swagger.
+REST API at `https://lab.flashalpha.com`. The interactive
+playground lives at https://flashalpha.com/docs/playground.
 
 ## What this SDK provides
 
@@ -165,7 +165,7 @@ Sign up for an API key at https://flashalpha.com.
 
 ## Links
 
-- API playground: https://lab.flashalpha.com/swagger
+- API playground: https://flashalpha.com/docs/playground
 - API key signup: https://flashalpha.com
 - Other SDKs: Python (`pip install flashalpha`), JavaScript
   (`npm i flashalpha`), .NET (`dotnet add package FlashAlpha`), Go
