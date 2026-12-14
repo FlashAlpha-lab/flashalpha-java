@@ -232,8 +232,8 @@ when no contract qualifies. `reasons` carries machine codes.
 
 Every successful JSON-object response carries `data_as_of`, reporting when each upstream
 feed last delivered to the node that answered, plus `endpoint_version` identifying the
-deployment that produced it. That is every method on this client except the handful that
-return a bare JSON array - see the note at the end of this section.
+deployment that produced it. Endpoints that return a bare JSON array carry it in response
+headers instead - see the note at the end of this section.
 
 ```java
 // GEX across all expiries needs Growth. ETFs such as SPY need Basic or higher.
@@ -286,11 +286,34 @@ null and still parse.
 
 ### Bare-array endpoints
 
-A few endpoints return a bare JSON array, which has nowhere to put an envelope in the
-body. The API sends the same information in the `X-Data-As-Of` and `X-Endpoint-Version`
-response headers instead - but this client returns the parsed body only and does not
-surface response headers, so the envelope is **not reachable through those methods**.
-Call the HTTP endpoint directly if you need provenance for one of them.
+A bare JSON array has nowhere to put an envelope in the body, so the API sends the same
+information in the `X-Data-As-Of` and `X-Endpoint-Version` response headers instead. On
+the public API this applies to `GET /optionquote/{ticker}` whenever it returns more than
+one contract, which is any call without all three filters (expiry, strike and type).
+
+`optionQuoteWithMetadata` returns the rows and the envelope together:
+
+```java
+// Option quotes need Growth or higher.
+OptionQuotes result = client.optionQuoteWithMetadata("SPY");
+
+System.out.println(result.quotes.size());                 // every contract in the chain
+System.out.println(result.meta.endpointVersion);          // read from X-Endpoint-Version
+if (result.meta.dataAsOf != null) {
+    System.out.println(result.meta.dataAsOf.equityOptionsFeed);  // read from X-Data-As-Of
+}
+```
+
+With all three filters the API returns one object, which carries the envelope in its body.
+`optionQuoteWithMetadata(ticker, expiry, strike, type)` accepts both shapes and returns a
+list either way.
+
+The untyped `optionQuote(...)` returns a `JsonObject`, which cannot hold an array. On an
+array response it throws a `FlashAlphaException` that names `optionQuoteWithMetadata`.
+
+A malformed or absent `X-Data-As-Of` header leaves `result.meta.dataAsOf` null instead of
+failing the call. Provenance is diagnostic, so losing it should not turn a good response
+into an error.
 
 Full reference: [flashalpha.com/docs/lab-api-overview#response-envelope](https://flashalpha.com/docs/lab-api-overview?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=data-as-of#response-envelope) and the
 methodology whitepaper at [flashalpha.com/methodology#freshness-reporting](https://flashalpha.com/methodology?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=data-as-of#freshness-reporting).
@@ -349,8 +372,10 @@ All methods return `com.google.gson.JsonObject`.
 | Method | Description | Plan |
 |--------|-------------|------|
 | `stockQuote(ticker)` | Live stock quote (bid/ask/mid/last) | Any |
-| `optionQuote(ticker)` | Option quotes with greeks for all contracts | Growth+ |
-| `optionQuote(ticker, expiry, strike, type)` | Filtered option quotes | Growth+ |
+| `optionQuote(ticker)` | Option quotes with greeks for all contracts. The API returns an array here, so use `optionQuoteWithMetadata(ticker)` | Growth+ |
+| `optionQuote(ticker, expiry, strike, type)` | One contract when all three filters are set | Growth+ |
+| `optionQuoteWithMetadata(ticker)` | Every option quote for a ticker as a list, plus the response envelope | Growth+ |
+| `optionQuoteWithMetadata(ticker, expiry, strike, type)` | Filtered option quotes as a list, plus the response envelope | Growth+ |
 | `surface(symbol)` | Volatility surface grid | Public |
 | `surfaceSvi(symbol)` | SVI-fitted vol surface — calibrated `(a, b, rho, m, sigma)` params, per-expiry forward, ATM total variance and ATM IV | Alpha+ |
 | `stockSummary(symbol)` | Comprehensive stock summary | Any |
