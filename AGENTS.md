@@ -173,15 +173,16 @@ quoted for hours while its feed is perfectly healthy.
 ```
 
 Java 11+. API key from https://flashalpha.com is required for all
-endpoints except `/health` and `/v1/surface/{symbol}`. Pass it in the
+endpoints except `/health`, `/v1/universe`, `/v1/surface/{symbol}` and the
+previous-session snapshot of `/v1/stock/{symbol}/summary`. Pass it in the
 `X-Api-Key` header — the SDK does this automatically when constructed
 with a key.
 
-## Minimal example — exposure summary + max pain
+## Minimal example — key levels, then exposure summary
 
 ```java
+import com.flashalpha.ExposureLevelsResponse;
 import com.flashalpha.FlashAlphaClient;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 public class Example {
@@ -189,50 +190,48 @@ public class Example {
         FlashAlphaClient client =
             new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
 
-        // Full GEX / DEX / VEX / CHEX + hedging summary
-        JsonObject exposure = client.exposureSummary("SPY");
-        System.out.println("regime    = " + exposure.get("regime").getAsString());
+        // Key levels for a stock. Works on a Free API key.
+        ExposureLevelsResponse.Levels levels = client.exposureLevelsTyped("AAPL").levels;
+        System.out.println("call_wall  = " + levels.callWall);
+        System.out.println("put_wall   = " + levels.putWall);
 
-        // gamma_flip is nullable. Read gamma_flip_status to learn why a level
-        // is missing; never call getAsDouble() on it unguarded.
-        JsonElement flip = exposure.get("gamma_flip");
-        if (flip != null && !flip.isJsonNull()) {
-            System.out.println("gamma_flip = " + flip.getAsDouble());
+        // Use gammaFlip as a level only when its status is "available".
+        if ("available".equals(levels.gammaFlipStatus)) {
+            System.out.println("gamma_flip = " + levels.gammaFlip);
         } else {
-            JsonElement why = exposure.get("gamma_flip_status");
-            System.out.println("gamma_flip = unavailable ("
-                + (why != null && !why.isJsonNull() ? why.getAsString() : "unknown") + ")");
+            System.out.println("gamma_flip not verified (" + levels.gammaFlipStatus + ")");
         }
 
-        // Max pain with dealer alignment
-        JsonObject maxPain = client.maxPain("SPY");
-        System.out.println("max_pain   = " + maxPain.get("max_pain_strike").getAsDouble());
-        System.out.println("pin_prob   = " + maxPain.get("pin_probability").getAsInt());
+        // Full GEX / DEX / VEX / CHEX + hedging summary for an ETF (Growth).
+        JsonObject exposure = client.exposureSummary("SPY");
+        System.out.println("regime     = " + exposure.get("regime").getAsString());
     }
 }
 ```
 
+A Free key covers stocks such as AAPL. ETFs and indexes (SPY, QQQ, SPX) need
+Basic or higher. The plan for every method is in [llms.txt](llms.txt) under
+"Plans".
+
 ## Nullable levels: `gamma_flip` and `gamma_flip_status`
 
-`gamma_flip` is **nullable and frequently null** — roughly two chains in
-three withhold it. The API only publishes a flip level when it can stand
-behind it, so treat a missing level as normal, not as an outage.
+`gamma_flip` is a verified level only when its sibling `gamma_flip_status`
+reads `"available"`. With any other status the field is null or a number that
+did not pass verification, so a null check is not enough. Check the status.
 
-Every block that carries `gamma_flip` also carries a sibling
-`gamma_flip_status` (a plain `String`, exposed as `gammaFlipStatus` on the
-typed models). It reads `"available"` when a level was published, otherwise
-a reason code:
+Every block that carries `gamma_flip` also carries `gamma_flip_status` (a plain
+`String`, exposed as `gammaFlipStatus` on the typed models):
 
-| Status | Meaning |
-| --- | --- |
-| `available` | A flip level is published in `gamma_flip`. |
-| `no_boundary` | Net GEX never changes sign across the chain. |
-| `stored_sign_mismatch` | Stored and recomputed gamma signs disagree. |
-| `insufficient_local_coverage` | Too few strikes around the crossing. |
-| `insufficient_quote_quality` | Quotes near the crossing are not trustworthy. |
-| `sensitive_root` | The crossing moves too much under small perturbations. |
-| `uncertain_root_path` | Multiple candidate crossings, none dominant. |
-| `search_budget` / `quality_budget` | The solver stopped before it could confirm a level. |
+| Status | `gamma_flip` | Meaning |
+| --- | --- | --- |
+| `available` | Verified level | Use it. |
+| `insufficient_local_coverage` | Unverified number | Too few strikes around the crossing. |
+| `insufficient_quote_quality` | Unverified number | Quotes near the crossing did not pass the quality check. |
+| `sensitive_root` | Unverified number | The crossing moves too much when the inputs change slightly. |
+| `uncertain_root_path` | Unverified number | More than one candidate crossing. |
+| `uncertain_gamma_variance`, `quality_budget` | Unverified number | The verification did not finish with a clear result. |
+| `no_boundary` | Null | Net GEX never changes sign across the chain. |
+| Any other value | Null | Treat it as no level. |
 
 On the live flow endpoints (`/v1/flow/levels`, `/v1/flow/gex`,
 `/v1/flow/live`) the value field is named `live_gamma_flip`, but its status
@@ -241,14 +240,14 @@ sibling is still named plain **`gamma_flip_status`** — there is no
 
 New codes can be added without a major version, so **never switch
 exhaustively on this value** — the models type it as `String`, not an enum,
-for exactly that reason. Treat anything other than `"available"` as "no flip
-level", and surface the code itself when explaining why.
+for exactly that reason. Treat anything other than `"available"` as "no
+verified flip level", and surface the code itself when explaining why.
 
-When the flip is withheld, `regime` reads `"unknown"` rather than
-`"positive_gamma"` / `"negative_gamma"`, and the gamma-dependent VRP outputs
-return null. The fields derived from the flip (`spot_vs_flip`,
+With any status other than `"available"`, `regime` reads `"unknown"` rather
+than `"positive_gamma"` / `"negative_gamma"`, and the gamma-dependent VRP
+outputs return null. The fields derived from the flip (`spot_vs_flip`,
 `spot_to_flip_pct`, `distance_to_flip_dollars`, `distance_to_flip_sigmas`)
-have nothing to compute against, so guard them the same way.
+depend on it too, so guard them with the same status check.
 
 ## Style notes when editing this SDK
 

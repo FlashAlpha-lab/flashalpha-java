@@ -64,6 +64,11 @@ https://flashalpha.com/docs/lab-api-overview#response-envelope
 - `GET /v1/exposure/summary/{symbol}` — full GEX/DEX/VEX/CHEX, gamma
   flip, regime, hedging estimate, 0DTE share. (Growth+)
 - `GET /v1/exposure/levels/{symbol}` — minimal key-levels view.
+  (Free for stocks, Basic for ETFs and indexes)
+- `GET /v1/exposure/gex/{symbol}` — GEX by strike. (Free for one listed
+  expiry after today, Growth+ for the full chain)
+- `GET /v1/exposure/dex/{symbol}`, `/vex/{symbol}` and `/chex/{symbol}` —
+  delta, vanna and charm exposure by strike. (Basic+)
 - `GET /v1/exposure/zero-dte/{symbol}` — same-day-expiration deep dive
   (pin risk, hedging buckets, decay, vol context, flow, levels). (Growth+)
 - `GET /v1/exposure/narrative/{symbol}` — LLM-friendly verbal output.
@@ -71,25 +76,26 @@ https://flashalpha.com/docs/lab-api-overview#response-envelope
 - `GET /v1/exposure/expiry-impact/{symbol}` (`expiryImpactTyped`): Compares the current SPY or QQQ gamma distribution with the same captured inputs after excluding one expiry. Requires Growth or higher.
 - `GET /v1/exposure/strike-dependency/{symbol}` (`strikeDependencyTyped`): Attributes the gamma at one exact observed SPY or QQQ strike to its expiries: does the level depend on a single maturity? Requires Growth or higher.
 - `GET /v1/maxpain/{symbol}` — max-pain strike, pain curve, dealer
-  alignment, pin probability. (Growth+)
+  alignment, pin probability. (Basic+)
 - `GET /v1/vrp/{symbol}` — variance risk premium with regime
   conditioning and strategy scores. (Alpha+)
 - `GET /v1/stock/{symbol}/summary` — one-shot dashboard (price + vol +
-  flow + exposure + macro). Authenticated = live; unauthenticated =
-  previous trading session's snapshot.
+  flow + exposure + macro). Paid keys get live data, Free keys get delayed
+  data, and calls without a key get the previous trading session's snapshot.
 - `GET /v1/pricing/greeks` — Black-Scholes theoretical + 1st/2nd/3rd
-  order greeks + lambda + veta.
+  order greeks + lambda + veta. (Free)
 - `POST /v1/screener` — live options screener (filter/rank symbols by
-  GEX, VRP, IV, greeks, harvest scores, custom formulas).
-- **Flow — live, simulation-aware (Alpha+):** 24 `/v1/flow/*` endpoints.
+  GEX, VRP, IV, greeks, harvest scores, custom formulas). (Growth+)
+- **Flow — live, simulation-aware (Growth+ and Alpha+):** 24 `/v1/flow/*` endpoints.
   Analytics: `flowLevels` / `flowPinRisk` / `flowSummary` / `flowOi` /
   `flowGex` / `flowDex` / `flowDealerRisk` / `flowLive` — live gamma flip /
   walls / max pain, 0DTE pin score, flow direction + GEX shift, OI
   simulator state, flow-adjusted GEX/DEX, settled-vs-live dealer risk,
-  all-in-one bundle. Signals: `flowSignals` / `flowSignalsSummary` —
+  all-in-one bundle (`flowOi` and `flowLive` need Alpha, the other six
+  need Growth). Signals (Alpha+): `flowSignals` / `flowSignalsSummary` —
   scored per-print signals (block/sweep, NBBO aggressor, opening/closing
   bias, intent) with 0-100 score + chain enrichment, plus net
-  bullish/bearish + opening/closing premium roll-up. Raw:
+  bullish/bearish + opening/closing premium roll-up. Raw (Alpha+):
   `flowOptionRecent|Summary|Blocks|History|Cumulative`, the `flowStock*`
   equivalents, and `flowOptionsLeaderboard|Outliers` /
   `flowStocksLeaderboard|Outliers`. Every method has a strongly-typed
@@ -100,7 +106,7 @@ https://flashalpha.com/docs/lab-api-overview#response-envelope
 All back-compatible — existing method signatures are unchanged; new
 parameters arrive as additional overloads.
 
-- **Strategy signals (×10)** — `GET /v1/strategy/{kind}/{symbol}` via
+- **Strategy signals (×10)** — `GET /v1/strategies/{kind}/{symbol}` via
   `strategyFlowAnomaly` / `strategyExpiryPositioning` / `strategyZeroDte`
   / `strategyDealerRegime` / `strategyVolCarry` / `strategyYieldEnhancement`
   / `strategySurfaceAnomaly` / `strategySkew` / `strategyTermStructure` /
@@ -152,14 +158,50 @@ parameters arrive as additional overloads.
   `spot_vol_corr`, `oi_diff_call`, `oi_diff_put`, `vix_state`, and the
   per-strike `exposure_sheet` columns are now filterable / sortable.
 
-## Tiers (summary)
+## Quick start
 
-- **Free / Public** — health, surface, tickers, basic stock quotes.
-- **Any** — GEX/DEX/VEX/CHEX, key levels, greeks, IV, stock summary.
-- **Growth+** — exposure summary, 0DTE, narrative, max pain, option
-  quotes, volatility.
-- **Alpha+** — VRP, advanced volatility (SVI, variance swap, arb checks),
-  the full `flow*` tier (24 simulation-aware + signals + raw flow endpoints).
+Key levels for a stock work on a Free API key:
+
+```java
+import com.flashalpha.ExposureLevelsResponse;
+import com.flashalpha.FlashAlphaClient;
+
+FlashAlphaClient client = new FlashAlphaClient(System.getenv("FLASHALPHA_API_KEY"));
+
+ExposureLevelsResponse.Levels levels = client.exposureLevelsTyped("AAPL").levels;
+System.out.println("Call wall: " + levels.callWall + ", put wall: " + levels.putWall);
+
+// Use gammaFlip as a level only when its status is "available".
+// Any other status means the level is unverified or missing.
+if ("available".equals(levels.gammaFlipStatus)) {
+    System.out.println("Gamma flip: " + levels.gammaFlip);
+}
+```
+
+## Plans
+
+Each endpoint has a minimum plan. The symbol matters too: stocks such as AAPL work on every
+plan, ETFs and indexes (SPY, QQQ, SPX) need Basic, and CME futures (ES=F) need Growth.
+`stockSummary` is the exception: it accepts ETFs and indexes on every plan, and futures with delayed
+data below Growth. When a plan is too low, the API returns `403 tier_restricted`.
+
+- **No key**: `surface`, `universe`, `health`. Also `stockSummary`, which then returns the previous session's snapshot.
+- **Free** (5 requests a day, delayed data, about 250 tracked symbols): `exposureLevels`, `stockQuote`, `stockSummary`, `greeks`, `iv`, `options`, `tickers`, `symbols`, `account`, and `gex` for one listed expiry after today.
+- **Basic** (250 a day, live data): adds ETFs and indexes, `dex`, `vex`, `chex`, `maxPain`, `expectedMove`, `structurePnl`, `structureGreeks`, `strategyExpiryPositioning`.
+- **Growth** (2,500 a day): adds full-chain `gex` (no expiry needed), same-day expiries, CME futures and `screener` (up to 50 symbols).
+  - Exposure: `exposureSummary`, `narrative`, `zeroDte`, `exposureSheet`, `exposureTermStructure`, `exposureBasket`, `oiDiff`, `expiryImpact`, `strikeDependency`.
+  - Volatility: `volatility`, `liquidity`, `skewTerm`, `spotVolCorrelation`, `vixState`.
+  - Flow: `flowLevels`, `flowPinRisk`, `flowSummary`, `flowGex`, `flowDex`, `flowDealerRisk`, `flowZeroDteSnapshot`, `flowZeroDteSeries`, `flowZeroDteHedgeFlow`.
+  - Strategies: `sellWindow`, `strategyFlowAnomaly`, `strategyZeroDte`, `strategyDealerRegime`, `strategyYieldEnhancement`, `strategySkew`, `strategyTermStructure`, `strategyTailPricing`.
+  - Earnings: `earningsCalendar`, `earningsExpectedMove`, `earningsHistory`, `earningsIvCrush`.
+  - Other: `optionQuote`, `kelly`, `screenerFields`.
+- **Alpha** (no daily limit): adds `screener` up to 300 symbols with formulas, and the Historical API.
+  - Volatility: `vrp`, `vrpHistory`, `advVolatility`, `surfaceSvi`, `realizedVolatility`, `volatilityForecast`, `dispersion`.
+  - Flow: `flowOi`, `flowLive`, `flowSignals`, `flowSignalsSummary`, `flowDealerPremium`, `flowStockBars`, `flowZeroDteHeatmap`, `flowZeroDteStrikeFlow`, and the trade tape (`flowOption*`, `flowOptions*`, `flowStock*`, `flowStocks*`).
+  - Strategies: `strategyVolCarry`, `strategySurfaceAnomaly`.
+  - Earnings: `earningsVrp`, `earningsDealerPositioning`, `earningsStrategies`, `earningsScreener`.
+
+Full plan table: https://flashalpha.com/docs/tiers.md. Prices: https://flashalpha.com/pricing
 
 Sign up for an API key at https://flashalpha.com.
 
