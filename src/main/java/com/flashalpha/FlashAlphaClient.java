@@ -1,6 +1,7 @@
 package com.flashalpha;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -13,7 +14,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -101,6 +104,17 @@ public class FlashAlphaClient {
     }
 
     private JsonObject get(String path, Map<String, String> params) {
+        return handleResponse(getRaw(path, params));
+    }
+
+    /**
+     * GET that returns the whole response instead of a parsed object.
+     *
+     * <p>Array-bodied endpoints need this for two reasons: {@link #handleResponse} can only
+     * return a JSON object, and the API sends their envelope in response headers, which a
+     * parsed body does not keep.
+     */
+    private HttpResponse<String> getRaw(String path, Map<String, String> params) {
         String url = baseUrl + path;
         if (params != null && !params.isEmpty()) {
             url = url + "?" + buildQuery(params);
@@ -114,15 +128,15 @@ public class FlashAlphaClient {
                 .timeout(DEFAULT_TIMEOUT)
                 .build();
 
-        HttpResponse<String> response;
         try {
-            response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (IOException | InterruptedException e) {
+            return http.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (InterruptedException e) {
+            // Restore the flag so the caller can see the interrupt.
             Thread.currentThread().interrupt();
             throw new FlashAlphaException("HTTP request failed: " + e.getMessage(), 0, null);
+        } catch (IOException e) {
+            throw new FlashAlphaException("HTTP request failed: " + e.getMessage(), 0, null);
         }
-
-        return handleResponse(response);
     }
 
     private JsonObject post(String path, Object body) {
@@ -141,8 +155,11 @@ public class FlashAlphaClient {
         HttpResponse<String> response;
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (IOException | InterruptedException e) {
+        } catch (InterruptedException e) {
+            // Restore the flag so the caller can see the interrupt.
             Thread.currentThread().interrupt();
+            throw new FlashAlphaException("HTTP request failed: " + e.getMessage(), 0, null);
+        } catch (IOException e) {
             throw new FlashAlphaException("HTTP request failed: " + e.getMessage(), 0, null);
         }
 
@@ -154,7 +171,16 @@ public class FlashAlphaClient {
         String body = response.body();
 
         if (status == 200) {
-            return JsonParser.parseString(body).getAsJsonObject();
+            JsonElement parsed = JsonParser.parseString(body);
+            if (parsed.isJsonArray()) {
+                throw new FlashAlphaException(
+                        "The response from " + response.uri().getPath() + " is a JSON array, which "
+                                + "cannot be returned as a JsonObject. For live option quotes, call "
+                                + "optionQuoteWithMetadata, which returns every row and the response "
+                                + "envelope.",
+                        status, null);
+            }
+            return parsed.getAsJsonObject();
         }
 
         // Try to parse error body as JSON
@@ -249,6 +275,10 @@ public class FlashAlphaClient {
      * Option quotes with greeks for all contracts on {@code ticker}.
      * Requires Growth+ plan.
      *
+     * <p>Without filters the API returns a JSON array, which a {@link JsonObject} cannot
+     * hold, so this call throws {@link FlashAlphaException}. Use
+     * {@link #optionQuoteWithMetadata(String)} to get every contract.
+     *
      * @param ticker Stock ticker symbol.
      */
     public JsonObject optionQuote(String ticker) {
@@ -276,9 +306,9 @@ public class FlashAlphaClient {
      * Strongly-typed variant of {@link #optionQuote(String, String, Double, String)}.
      * Returns a populated {@link OptionQuoteResponse} when all three filters
      * ({@code expiry} + {@code strike} + {@code type}) are supplied. For
-     * less-specific calls the API returns an array; in that case prefer the
-     * raw {@link #optionQuote(String, String, Double, String)} method and
-     * deserialize each element with the configured {@link Gson} instance.
+     * less-specific calls the API returns an array and this method throws
+     * {@link FlashAlphaException}; use
+     * {@link #optionQuoteWithMetadata(String, String, Double, String)} instead.
      *
      * @param ticker Stock ticker symbol.
      * @param expiry Expiration date filter (must be non-null for a single-object response).
@@ -294,13 +324,78 @@ public class FlashAlphaClient {
      * Strongly-typed variant of {@link #optionQuote(String)} returning a
      * single populated {@link OptionQuoteResponse}. Note: when no
      * {@code expiry} / {@code strike} / {@code type} filters are supplied
-     * the live API returns an array — prefer the parameterised
-     * {@link #optionQuoteTyped(String, String, Double, String)} overload.
+     * the live API returns an array and this method throws
+     * {@link FlashAlphaException}. Use {@link #optionQuoteWithMetadata(String)}
+     * to get every contract, or the parameterised
+     * {@link #optionQuoteTyped(String, String, Double, String)} overload for one.
      *
      * @param ticker Stock ticker symbol.
      */
     public OptionQuoteResponse optionQuoteTyped(String ticker) {
         return optionQuoteTyped(ticker, null, null, null);
+    }
+
+    /**
+     * Every option quote for a ticker, together with the response envelope.
+     * Requires Growth+ plan.
+     *
+     * <p>Without filters, {@code /optionquote} returns a bare JSON array. An array body has
+     * nowhere to hold the envelope, so the API sends it in the {@code X-Data-As-Of} and
+     * {@code X-Endpoint-Version} response headers. This method returns the rows and that
+     * envelope together.
+     *
+     * @param ticker Stock ticker symbol.
+     * @return the quotes plus their provenance.
+     */
+    public OptionQuotes optionQuoteWithMetadata(String ticker) {
+        return optionQuoteWithMetadata(ticker, null, null, null);
+    }
+
+    /**
+     * Option quotes, filtered by expiry, strike, and/or type, together with the response
+     * envelope. Requires Growth+ plan.
+     *
+     * <p>With no filters or only some of them the API returns a JSON array and sends the
+     * envelope in the {@code X-Data-As-Of} and {@code X-Endpoint-Version} headers. With all
+     * three filters it returns a single object that carries the envelope in its body. This
+     * method accepts both shapes and returns a list either way.
+     *
+     * <p>A malformed or absent {@code X-Data-As-Of} header leaves
+     * {@link ResponseMeta#dataAsOf} null instead of failing the call.
+     *
+     * @param ticker Stock ticker symbol.
+     * @param expiry Expiration date filter, e.g. {@code "2024-01-19"} (nullable).
+     * @param strike Strike price filter (nullable).
+     * @param type   Option type: {@code "call"} or {@code "put"} (nullable).
+     * @return the quotes plus their provenance.
+     */
+    public OptionQuotes optionQuoteWithMetadata(String ticker, String expiry, Double strike, String type) {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (expiry != null) params.put("expiry", expiry);
+        if (strike != null) params.put("strike", String.valueOf(strike));
+        if (type != null) params.put("type", type);
+
+        HttpResponse<String> response = getRaw("/optionquote/" + _seg(ticker), params);
+        if (response.statusCode() != 200) {
+            handleResponse(response); // throws the mapped FlashAlphaException subclass
+        }
+
+        JsonElement parsed = JsonParser.parseString(response.body());
+        List<OptionQuoteResponse> quotes = new ArrayList<>();
+        if (parsed.isJsonArray()) {
+            for (JsonElement row : parsed.getAsJsonArray()) {
+                quotes.add(gson.fromJson(row, OptionQuoteResponse.class));
+            }
+            return new OptionQuotes(quotes, ResponseMeta.fromHeaders(response.headers(), gson));
+        }
+        if (parsed.isJsonObject()) {
+            OptionQuoteResponse quote = gson.fromJson(parsed, OptionQuoteResponse.class);
+            quotes.add(quote);
+            return new OptionQuotes(quotes, new ResponseMeta(quote.endpointVersion, quote.dataAsOf));
+        }
+        throw new FlashAlphaException(
+                "Unexpected response from /optionquote: expected a JSON array or object.",
+                response.statusCode(), null);
     }
 
     /**

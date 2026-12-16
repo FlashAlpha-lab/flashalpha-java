@@ -5,6 +5,29 @@ All notable changes to the FlashAlpha Java SDK are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+- **Array responses from `/optionquote` no longer throw `IllegalStateException`.**
+  `handleResponse` called `getAsJsonObject()` on every 200 response, which fails on a
+  JSON array, so an `optionQuote` call without all three filters failed with an opaque
+  cast error. The untyped accessors now throw a `FlashAlphaException` that names
+  `optionQuoteWithMetadata`.
+- **A plain I/O failure no longer sets the thread's interrupt flag.** The request helpers
+  caught `IOException` and `InterruptedException` together and called
+  `Thread.currentThread().interrupt()` for both. Only an interrupted request sets the
+  flag now.
+
+### Added
+- **`optionQuoteWithMetadata(ticker[, expiry, strike, type])`** returns an `OptionQuotes`
+  holder with every quote and a `ResponseMeta` carrying `endpointVersion` and `dataAsOf`.
+  An array body has nowhere to hold the envelope, so the API sends it in the
+  `X-Endpoint-Version` and `X-Data-As-Of` headers, and this method reads it from there.
+  With all three filters the API returns one object, and the envelope is read from its
+  body.
+- `ResponseMeta` and `OptionQuotes`. A malformed or absent `X-Data-As-Of` header leaves
+  `dataAsOf` null instead of failing the call.
+
 ## 1.5.0 - 2026-11-19
 
 ### Added
