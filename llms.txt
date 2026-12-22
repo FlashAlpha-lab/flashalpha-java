@@ -188,7 +188,7 @@ data below Growth. When a plan is too low, the API returns `403 tier_restricted`
 - **No key**: `surface`, `universe`, `health`. Also `stockSummary`, which then returns the previous session's snapshot.
 - **Free** (5 requests a day, delayed data, about 250 tracked symbols): `exposureLevels`, `stockQuote`, `stockSummary`, `greeks`, `iv`, `options`, `tickers`, `symbols`, `account`, and `gex` for one listed expiry after today.
 - **Basic** (250 a day, live data): adds ETFs and indexes, `dex`, `vex`, `chex`, `maxPain`, `expectedMove`, `structurePnl`, `structureGreeks`, `strategyExpiryPositioning`.
-- **Growth** (10,000 a day): adds full-chain `gex` (no expiry needed), same-day expiries, CME futures, `screener` (up to 50 symbols) and the Historical API for the last 12 months (historical requests do not count toward the daily limit).
+- **Growth** (10,000 a day): adds full-chain `gex` (no expiry needed), same-day expiries, CME futures, `screener` (up to 50 symbols) and the Historical API for the last 12 months (historical requests count toward the daily limit).
   - Exposure: `exposureSummary`, `narrative`, `zeroDte`, `exposureSheet`, `exposureTermStructure`, `exposureBasket`, `oiDiff`, `expiryImpact`, `strikeDependency`.
   - Volatility: `volatility`, `liquidity`, `skewTerm`, `spotVolCorrelation`, `vixState`.
   - Flow: `flowLevels`, `flowPinRisk`, `flowSummary`, `flowGex`, `flowDex`, `flowDealerRisk`, `flowZeroDteSnapshot`, `flowZeroDteSeries`, `flowZeroDteHedgeFlow`.
