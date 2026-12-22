@@ -193,7 +193,7 @@ Each of the four windows (the same-day expiry, then the expiries closest to one 
 
 Cut the risk or earn more. Keep your trade size and the deepest drawdown falls 73%. Or size up about 3.8 times, until the deepest drawdown matches, and you earn 53% more. These are two separate choices, not one result.
 
-**Plans:** Live answers need Basic or higher through November 2026, and Growth or higher from December 1, 2026. Backtesting any past session needs Alpha or higher. Backtest with [flashalpha-historical-java](https://github.com/FlashAlpha-lab/flashalpha-historical-java).
+**Plans:** Live answers need Basic or higher through November 2026, and Growth or higher from December 1, 2026. Backtesting past sessions needs Growth or higher: Growth covers the last 12 months, Alpha the full archive. Backtest with [flashalpha-historical-java](https://github.com/FlashAlpha-lab/flashalpha-historical-java).
 
 **Read more:** [API docs](https://flashalpha.com/docs/lab-api-strategies-sell-window?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=sell-window) | [trading guide](https://flashalpha.com/articles/complete-guide-trading-sell-window-spy-qqq-iwm?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=sell-window) | [every backtested trade](https://flashalpha.com/articles/sell-window-backtest-every-trade-2018-2026?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=sell-window) | [sell-window in depth](https://github.com/FlashAlpha-lab/flashalpha-java/blob/main/docs/sell-window.md) | [plans](https://flashalpha.com/pricing?utm_source=github&utm_medium=readme&utm_campaign=repo-flashalpha-java&utm_content=sell-window) | [live forward test on Discord](https://discord.gg/UtH22J8df2)
 
@@ -359,7 +359,7 @@ All methods return `com.google.gson.JsonObject`.
 
 | Method | Description | Plan |
 |--------|-------------|------|
-| `historicalStockQuote(ticker, date, time)` | Minute-by-minute historical stock quotes | Any |
+| `historicalStockQuote(ticker, date, time)` | Minute-by-minute historical stock quotes | Growth+ |
 | `historicalOptionQuote(ticker, date, time, expiry, strike, type)` | Historical option quotes | Growth+ |
 
 ### Exposure analytics
@@ -598,8 +598,8 @@ the BSM Greeks/IV calculator and stock quotes. Paid tiers add:
 
 - **DEX, VEX (vanna) and CHEX (charm) exposure, plus max pain** — from the **Basic tier**
   ($79/mo), with ETF and index symbols.
-- **Full-chain GEX, 0DTE and flow analytics** — from the **Growth tier** ($299/mo).
-- **Point-in-time replay since 2017, SVI vol surfaces, VRP analytics, higher-order Greeks**,
+- **Full-chain GEX, 0DTE, flow analytics and the last 12 months of historical replay** — from the **Growth tier** ($299/mo).
+- **The full point-in-time archive since 2017, SVI vol surfaces, VRP analytics, higher-order Greeks**,
   unlimited — the **Alpha tier** ($1,499/mo). FlashAlpha is one of the only
   public APIs publishing aggregate vanna and charm exposure across the full universe, with
   no look-ahead and no training-serving skew.

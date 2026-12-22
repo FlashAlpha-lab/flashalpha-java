@@ -36,7 +36,7 @@ playground lives at https://flashalpha.com/docs/playground.
 
 ## sell-window: should you sell options today?
 
-`client.sellWindowTyped(symbol)` calls `GET /v1/strategies/sell-window/{symbol}`. Answers "should you sell options today?" every session for SPY, QQQ and IWM: sell, skip or unavailable for four listed expiries, with the trades to place on a sell (strikes, quotes, exit rule). More than 5 million backtests led to this endpoint. Own response shape (`SellWindowResponse`), not the strategy decision envelope. Live answers need Basic or higher through November 2026, and Growth or higher from December 1, 2026. Backtesting any past session needs Alpha or higher.
+`client.sellWindowTyped(symbol)` calls `GET /v1/strategies/sell-window/{symbol}`. Answers "should you sell options today?" every session for SPY, QQQ and IWM: sell, skip or unavailable for four listed expiries, with the trades to place on a sell (strikes, quotes, exit rule). More than 5 million backtests led to this endpoint. Own response shape (`SellWindowResponse`), not the strategy decision envelope. Live answers need Basic or higher through November 2026, and Growth or higher from December 1, 2026. Backtesting past sessions needs Growth or higher: Growth covers the last 12 months, Alpha the full archive.
 
 Backtest, 2018 to 2026, against selling the same trades every day: at the same trade size, max drawdown $255k vs $959k and Sharpe ratio 0.76 vs 0.61; sized to the same max drawdown, total P&L $3.55M vs $2.32M. These are two separate choices, not one result. Past results do not guarantee future returns, and this is data, not investment advice.
 
@@ -188,14 +188,14 @@ data below Growth. When a plan is too low, the API returns `403 tier_restricted`
 - **No key**: `surface`, `universe`, `health`. Also `stockSummary`, which then returns the previous session's snapshot.
 - **Free** (5 requests a day, delayed data, about 250 tracked symbols): `exposureLevels`, `stockQuote`, `stockSummary`, `greeks`, `iv`, `options`, `tickers`, `symbols`, `account`, and `gex` for one listed expiry after today.
 - **Basic** (250 a day, live data): adds ETFs and indexes, `dex`, `vex`, `chex`, `maxPain`, `expectedMove`, `structurePnl`, `structureGreeks`, `strategyExpiryPositioning`.
-- **Growth** (2,500 a day): adds full-chain `gex` (no expiry needed), same-day expiries, CME futures and `screener` (up to 50 symbols).
+- **Growth** (10,000 a day): adds full-chain `gex` (no expiry needed), same-day expiries, CME futures, `screener` (up to 50 symbols) and the Historical API for the last 12 months (historical requests count toward the daily limit).
   - Exposure: `exposureSummary`, `narrative`, `zeroDte`, `exposureSheet`, `exposureTermStructure`, `exposureBasket`, `oiDiff`, `expiryImpact`, `strikeDependency`.
   - Volatility: `volatility`, `liquidity`, `skewTerm`, `spotVolCorrelation`, `vixState`.
   - Flow: `flowLevels`, `flowPinRisk`, `flowSummary`, `flowGex`, `flowDex`, `flowDealerRisk`, `flowZeroDteSnapshot`, `flowZeroDteSeries`, `flowZeroDteHedgeFlow`.
   - Strategies: `sellWindow`, `strategyFlowAnomaly`, `strategyZeroDte`, `strategyDealerRegime`, `strategyYieldEnhancement`, `strategySkew`, `strategyTermStructure`, `strategyTailPricing`.
   - Earnings: `earningsCalendar`, `earningsExpectedMove`, `earningsHistory`, `earningsIvCrush`.
   - Other: `optionQuote`, `kelly`, `screenerFields`.
-- **Alpha** (no daily limit): adds `screener` up to 300 symbols with formulas, and the Historical API.
+- **Alpha** (no daily limit): adds `screener` up to 300 symbols with formulas, and the full Historical API archive since 2017.
   - Volatility: `vrp`, `vrpHistory`, `advVolatility`, `surfaceSvi`, `realizedVolatility`, `volatilityForecast`, `dispersion`.
   - Flow: `flowOi`, `flowLive`, `flowSignals`, `flowSignalsSummary`, `flowDealerPremium`, `flowStockBars`, `flowZeroDteHeatmap`, `flowZeroDteStrikeFlow`, and the trade tape (`flowOption*`, `flowOptions*`, `flowStock*`, `flowStocks*`).
   - Strategies: `strategyVolCarry`, `strategySurfaceAnomaly`.
